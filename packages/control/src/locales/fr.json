@@ -6,7 +6,7 @@
   "disclaimer": "Non officiel. Non affilié à Chargily, SATIM, Yalidine ou BaridiMob (Algérie Poste). Comportement simulé.",
   "themeToggle": "Changer de thème",
   "liveStream": "Flux direct",
-  "liveStreamActive": "🔴 En direct (2.5s)",
+  "liveStreamActive": "En direct · 2.5s",
   "resetBtn": "Tout réinitialiser",
   "tabs": {
     "overview": "Aperçu",
@@ -29,9 +29,11 @@
   },
   "requests": {
     "filterProvider": "Filtrer par fournisseur",
+    "searchPlaceholder": "Rechercher chemin ou scénario...",
     "all": "Tous",
+    "inspect": "Voir la charge utile",
     "copyCurl": "Copier cURL",
-    "copied": "Copié !",
+    "copied": "Commande cURL copiée",
     "noData": "Aucune requête enregistrée."
   },
   "webhooks": {

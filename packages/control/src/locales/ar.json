@@ -6,7 +6,7 @@
   "disclaimer": "غير رسمي. غير تابع لـ Chargily أو SATIM أو Yalidine أو BaridiMob (بريد الجزائر). السلوك محاكى وقد يختلف عن الإنتاج.",
   "themeToggle": "تبديل المظهر",
   "liveStream": "بث مباشر",
-  "liveStreamActive": "🔴 مباشر (2.5s)",
+  "liveStreamActive": "مباشر · 2.5s",
   "resetBtn": "إعادة ضبط الكل",
   "tabs": {
     "overview": "نظرة عامة",
@@ -29,9 +29,11 @@
   },
   "requests": {
     "filterProvider": "تصفية حسب المزود",
+    "searchPlaceholder": "ابحث في المسار أو السيناريو...",
     "all": "الكل",
+    "inspect": "تفاصيل الحمولة",
     "copyCurl": "نسخ cURL",
-    "copied": "تم النسخ!",
+    "copied": "تم نسخ الأمر إلى الحافظة",
     "noData": "لا توجد طلبات مسجلة بعد."
   },
   "webhooks": {
