@@ -23,7 +23,7 @@ import {
   type ChargilyProduct,
   type ChargilyWallet,
 } from './chargily.spec.js';
-import { renderChargilyHostedPage } from './hosted-page.js';
+import { renderChargilyHostedPage, renderChargilyPaymentLinkPage } from './hosted-page.js';
 
 export interface ChargilyServerDeps {
   ctx: SandboxContext;
@@ -254,8 +254,12 @@ export function createChargilyServer(deps: ChargilyServerDeps): FastifyInstance 
     });
     const outcome = explicitFailureAction ?? resolved.definition.behavior.outcome ?? resolved.name;
 
-    if (checkout.status === 'paid' && outcome === 'double_charge_attempt') {
-      return { checkout, outcome, httpStatus: 409 };
+    if (checkout.status === 'paid') {
+      return {
+        checkout,
+        outcome: outcome === 'double_charge_attempt' ? outcome : 'already_paid',
+        httpStatus: 409,
+      };
     }
     if (checkout.status === 'expired') {
       return { checkout, outcome: 'expired', httpStatus: 422 };
@@ -351,7 +355,15 @@ export function createChargilyServer(deps: ChargilyServerDeps): FastifyInstance 
 
   app.get('/health', async () => ({ status: 'ok', service: 'mock-chargily' }));
 
-  // Hosted payment page + action endpoint
+  // Hosted payment page + payment link preview + action endpoint
+  app.get<{ Params: { id: string } }>('/pay/chargily/link/:id', async (request, reply) => {
+    const link = ctx.store.getResource<ChargilyPaymentLink>(NS.paymentLinks, request.params.id);
+    if (!link) {
+      return reply.code(404).send({ message: 'Payment link not found' });
+    }
+    reply.type('text/html; charset=utf-8').send(renderChargilyPaymentLinkPage(link));
+  });
+
   app.get<{ Params: { id: string } }>('/pay/chargily/:id', async (request, reply) => {
     const checkout = ctx.store.getResource<ChargilyCheckout>(NS.checkouts, request.params.id);
     if (!checkout) {

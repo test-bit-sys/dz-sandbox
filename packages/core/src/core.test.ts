@@ -903,4 +903,42 @@ describe('Security hardening & deterministic fuzz tests', () => {
       ),
     );
   });
+
+  it('bounds MemoryStore request and webhook logs to prevent unbounded memory growth', () => {
+    const capped = new MemoryStore(10);
+    for (let i = 0; i < 15; i++) {
+      capped.appendRequestLog({
+        id: `req_${i}`,
+        provider: 'chargily',
+        method: 'GET',
+        path: `/p/${i}`,
+        headers: {},
+        query: {},
+        body: null,
+        statusCode: 200,
+        responseBody: {},
+        scenario: 'success',
+        durationMs: 1,
+        timestamp: `2026-01-01T00:00:${String(i).padStart(2, '0')}Z`,
+      });
+      capped.appendWebhookLog({
+        id: `wh_${i}`,
+        provider: 'chargily',
+        eventType: 'checkout.paid',
+        targetUrl: 'http://127.0.0.1:9999/hook',
+        payload: { i },
+        signature: 'sig',
+        signatureValid: true,
+        headers: {},
+        status: 'delivered',
+        scheduledAt: '2026-01-01T00:00:00Z',
+        attempts: [],
+        createdAt: '2026-01-01T00:00:00Z',
+      });
+    }
+    expect(capped.countRequestLogs()).toBe(10);
+    expect(capped.countWebhookLogs()).toBe(10);
+    expect(capped.queryRequestLogs({ limit: 1 })[0]?.id).toBe('req_14');
+    expect(capped.queryWebhookLogs({ limit: 1 })[0]?.id).toBe('wh_14');
+  });
 });

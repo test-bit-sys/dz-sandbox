@@ -34,7 +34,8 @@ AI agents can trigger simulated failure behaviors on individual HTTP requests by
 - `webhook_bad_signature`: Sends tampered HMAC-SHA256 signature to verify authentication
 - `rate_limited`: Returns HTTP 429 Too Many Requests
 - `invalid_wilaya`: Yalidine commune/wilaya mismatch (HTTP 422)
-- `otp_timeout`: BaridiMob mobile banking SMS OTP expiration
+- `expired_otp`: BaridiMob mobile banking SMS OTP expiration (result code `110`)
+- `invalid_otp`: BaridiMob mobile banking invalid OTP code (result code `109`)
 
 ## Client Libraries
 - TypeScript/JavaScript: `@dz-sandbox/client`

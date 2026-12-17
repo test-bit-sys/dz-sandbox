@@ -63,7 +63,7 @@ $sandbox = new SandboxClient('http://127.0.0.1:4000');
 $sandbox->reset();
 
 // Simuler l'expiration du SMS OTP BaridiMob
-$sandbox->scenario('baridimob', 'otp_timeout');
+$sandbox->scenario('baridimob', 'expired_otp');
 ```
 
 ### 3) Avec Python

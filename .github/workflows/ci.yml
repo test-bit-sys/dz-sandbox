@@ -105,6 +105,7 @@ jobs:
           curl -fsS http://127.0.0.1:4001/health
           curl -fsS http://127.0.0.1:4002/health
           curl -fsS http://127.0.0.1:4003/health
+          curl -fsS http://127.0.0.1:4004/health
           curl -fsS -X PUT http://127.0.0.1:4000/__control/scenario/chargily \
             -H "Content-Type: application/json" \
             -d '{"scenario":"duplicate_webhook"}'

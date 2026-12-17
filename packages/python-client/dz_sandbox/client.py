@@ -11,14 +11,18 @@ from typing import Any, Optional
 class SandboxClient:
     """Minimal zero-dependency Python client for dz-sandbox Control API."""
 
-    def __init__(self, control_url: Optional[str] = None) -> None:
+    def __init__(self, control_url: Optional[str] = None, token: Optional[str] = None) -> None:
         default_port = os.environ.get("DZ_CONTROL_PORT", "4000")
         raw_url = control_url or os.environ.get("DZ_CONTROL_URL") or f"http://127.0.0.1:{default_port}"
         self.control_url = raw_url.rstrip("/")
+        raw_token = token if token is not None else os.environ.get("DZ_CONTROL_TOKEN", "")
+        self.token: Optional[str] = raw_token.strip() or None
 
     def _request(self, method: str, path: str, body: Optional[dict[str, Any]] = None) -> Any:
         data = None
         headers: dict[str, str] = {}
+        if self.token:
+            headers["Authorization"] = f"Bearer {self.token}"
         if body is not None:
             data = json.dumps(body).encode("utf-8")
             headers["Content-Type"] = "application/json"

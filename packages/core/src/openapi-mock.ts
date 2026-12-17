@@ -96,7 +96,7 @@ export function resolveLocalRef(
     .map((s) => s.replace(/~1/g, '/').replace(/~0/g, '~'));
   let cur: unknown = doc;
   for (const seg of segments) {
-    if (!cur || typeof cur !== 'object' || !(seg in cur)) {
+    if (!cur || typeof cur !== 'object' || !Object.hasOwn(cur, seg)) {
       throw new Error(`Unresolved local OpenAPI $ref: ${ref}`);
     }
     cur = (cur as Record<string, unknown>)[seg];

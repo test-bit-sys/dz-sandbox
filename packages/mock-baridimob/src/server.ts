@@ -13,9 +13,28 @@ export interface BaridiMobServerDeps {
 }
 
 const NS = {
+  accounts: 'baridimob:accounts',
   transactions: 'baridimob:transactions',
   pendingTransfers: 'baridimob:pending_transfers',
 } as const;
+
+interface BaridiMobAccount {
+  id: string;
+  number: string;
+  balance: number;
+  currency: string;
+  status: string;
+}
+
+interface PendingTransfer {
+  transRef: string;
+  amount: number;
+  currency: string;
+  sourceId: string;
+  targetId: string;
+  createdAt: string;
+  executed?: boolean;
+}
 
 function extractParams(request: FastifyRequest): Record<string, unknown> {
   const query = (request.query as Record<string, unknown> | undefined) ?? {};
@@ -45,12 +64,23 @@ export function createBaridiMobServer(deps: BaridiMobServerDeps): FastifyInstanc
     }
   });
 
+  function ensureAccounts(): BaridiMobAccount[] {
+    const existing = ctx.store.listResources<BaridiMobAccount>(NS.accounts);
+    if (existing.length > 0) return existing;
+    const seeded: BaridiMobAccount[] = BARIDIMOB_SPEC.seedAccounts.map((a) => ({ ...a }));
+    for (const acc of seeded) {
+      ctx.store.setResource(NS.accounts, acc.id, acc);
+    }
+    return seeded;
+  }
+
   function getActiveScenario(request: FastifyRequest, resourceId?: string): string {
     if (resourceId) {
       const resolved = ctx.scenarios.resolve({
         provider: 'baridimob',
         headerScenario: getScenarioHeader(request),
         resourceId,
+        advanceSequence: false,
       });
       return resolved.name;
     }
@@ -157,7 +187,7 @@ export function createBaridiMobServer(deps: BaridiMobServerDeps): FastifyInstanc
     }
     return {
       result: BARIDIMOB_SPEC.resultCodes.success,
-      accounts: BARIDIMOB_SPEC.seedAccounts,
+      accounts: ensureAccounts(),
     };
   });
 
@@ -167,8 +197,9 @@ export function createBaridiMobServer(deps: BaridiMobServerDeps): FastifyInstanc
       return { result: BARIDIMOB_SPEC.resultCodes.sessionClosed };
     }
     const params = extractParams(request);
-    const id = String(params['id'] ?? BARIDIMOB_SPEC.seedAccounts[0]?.id);
-    const found = BARIDIMOB_SPEC.seedAccounts.find((a) => a.id === id) ?? BARIDIMOB_SPEC.seedAccounts[0];
+    const accounts = ensureAccounts();
+    const id = String(params['id'] ?? accounts[0]?.id ?? '');
+    const found = accounts.find((a) => a.id === id) ?? accounts[0];
     return {
       result: BARIDIMOB_SPEC.resultCodes.success,
       account: found,
@@ -237,15 +268,29 @@ export function createBaridiMobServer(deps: BaridiMobServerDeps): FastifyInstanc
     }
 
     const params = extractParams(request);
+    const amount = Number(params['amount'] ?? 0);
+    const sourceId = String(params['sourceId'] ?? '');
+    const targetId = String(params['targetId'] ?? '');
+
+    if (sourceId) {
+      ensureAccounts();
+      const sourceAccount = ctx.store.getResource<BaridiMobAccount>(NS.accounts, sourceId);
+      if (sourceAccount && amount > sourceAccount.balance) {
+        return { result: BARIDIMOB_SPEC.resultCodes.transactionDeclined };
+      }
+    }
+
     const transRef = 'TR_' + ctx.rng.hex(8).toUpperCase();
-    ctx.store.setResource(NS.pendingTransfers, transRef, {
+    const pending: PendingTransfer = {
       transRef,
-      amount: Number(params['amount'] ?? 0),
+      amount,
       currency: String(params['currency'] ?? 'DZD'),
-      sourceId: String(params['sourceId'] ?? ''),
-      targetId: String(params['targetId'] ?? ''),
+      sourceId,
+      targetId,
       createdAt: ctx.clock.isoNow(),
-    });
+      executed: false,
+    };
+    ctx.store.setResource(NS.pendingTransfers, transRef, pending);
 
     return {
       result: BARIDIMOB_SPEC.resultCodes.success,
@@ -267,6 +312,9 @@ export function createBaridiMobServer(deps: BaridiMobServerDeps): FastifyInstanc
     const transRef = String(params['transRef'] ?? '');
     const scenario = getActiveScenario(request, transRef || undefined);
 
+    if (scenario === 'session_expired') {
+      return { result: BARIDIMOB_SPEC.resultCodes.sessionClosed };
+    }
     if (scenario === 'expired_otp') {
       return { result: BARIDIMOB_SPEC.resultCodes.expiredConfirmationCode };
     }
@@ -282,15 +330,41 @@ export function createBaridiMobServer(deps: BaridiMobServerDeps): FastifyInstanc
       return { result: BARIDIMOB_SPEC.resultCodes.transactionDeclined };
     }
 
-    const pending = ctx.store.getResource<{
-      amount: number;
-      currency: string;
-      sourceId: string;
-      targetId: string;
-    }>(NS.pendingTransfers, transRef);
+    const pending = transRef
+      ? ctx.store.getResource<PendingTransfer>(NS.pendingTransfers, transRef)
+      : undefined;
+
+    if (pending?.executed) {
+      return { result: BARIDIMOB_SPEC.resultCodes.transactionDeclined };
+    }
 
     const amount = pending?.amount ?? Number(params['amount'] ?? 1000);
+    const sourceId = pending?.sourceId ?? String(params['sourceId'] ?? '');
     const targetId = pending?.targetId ?? String(params['targetId'] ?? '00799999000000000002');
+    const feeAmount = 50;
+
+    if (sourceId) {
+      ensureAccounts();
+      const sourceAccount = ctx.store.getResource<BaridiMobAccount>(NS.accounts, sourceId);
+      if (sourceAccount) {
+        if (amount > sourceAccount.balance) {
+          return { result: BARIDIMOB_SPEC.resultCodes.transactionDeclined };
+        }
+        sourceAccount.balance = Math.max(0, Number((sourceAccount.balance - amount).toFixed(2)));
+        ctx.store.setResource(NS.accounts, sourceAccount.id, sourceAccount);
+      }
+      if (targetId && targetId !== sourceId) {
+        const targetAccount = ctx.store.getResource<BaridiMobAccount>(NS.accounts, targetId);
+        if (targetAccount) {
+          targetAccount.balance = Number((targetAccount.balance + amount).toFixed(2));
+          ctx.store.setResource(NS.accounts, targetAccount.id, targetAccount);
+        }
+      }
+    }
+
+    if (pending) {
+      ctx.store.setResource(NS.pendingTransfers, pending.transRef, { ...pending, executed: true });
+    }
 
     // Create dynamic transaction record so subsequent history queries see the transfer
     const timestamp = ctx.clock.isoNow().replace(/[-:TZ.]/g, '').slice(0, 14);
@@ -301,7 +375,7 @@ export function createBaridiMobServer(deps: BaridiMobServerDeps): FastifyInstanc
       type: '2',
       tid: transRef,
       timestamp,
-      feeAmount: 50,
+      feeAmount,
       details: [
         { id: 'refNum', value: `REF-${transRef}` },
         { id: 'recipient', value: targetId },
@@ -316,7 +390,10 @@ export function createBaridiMobServer(deps: BaridiMobServerDeps): FastifyInstanc
   });
 
   // 9. Bill Payments
-  registerRoute(['GET', 'POST'], 'paymentCategories', async () => {
+  registerRoute(['GET', 'POST'], 'paymentCategories', async (request) => {
+    if (getActiveScenario(request) === 'session_expired') {
+      return { result: BARIDIMOB_SPEC.resultCodes.sessionClosed };
+    }
     return {
       result: BARIDIMOB_SPEC.resultCodes.success,
       categories: [
@@ -326,7 +403,10 @@ export function createBaridiMobServer(deps: BaridiMobServerDeps): FastifyInstanc
     };
   });
 
-  registerRoute(['GET', 'POST'], 'paymentProviders', async () => {
+  registerRoute(['GET', 'POST'], 'paymentProviders', async (request) => {
+    if (getActiveScenario(request) === 'session_expired') {
+      return { result: BARIDIMOB_SPEC.resultCodes.sessionClosed };
+    }
     return {
       result: BARIDIMOB_SPEC.resultCodes.success,
       providers: [
@@ -339,6 +419,9 @@ export function createBaridiMobServer(deps: BaridiMobServerDeps): FastifyInstanc
 
   registerRoute(['POST'], 'paymentCheck', async (request) => {
     const scenario = getActiveScenario(request);
+    if (scenario === 'session_expired') {
+      return { result: BARIDIMOB_SPEC.resultCodes.sessionClosed };
+    }
     if (scenario === 'insufficient_funds') {
       return { result: BARIDIMOB_SPEC.resultCodes.transactionDeclined };
     }
@@ -352,6 +435,9 @@ export function createBaridiMobServer(deps: BaridiMobServerDeps): FastifyInstanc
 
   registerRoute(['POST'], 'paymentExec', async (request) => {
     const scenario = getActiveScenario(request);
+    if (scenario === 'session_expired') {
+      return { result: BARIDIMOB_SPEC.resultCodes.sessionClosed };
+    }
     const params = extractParams(request);
     const confirmVal = String(params['confirmVal'] ?? '');
     if (scenario === 'invalid_otp' || (confirmVal && confirmVal !== BARIDIMOB_SPEC.defaultOtp)) {

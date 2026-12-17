@@ -156,6 +156,10 @@ describe('Control API', () => {
 
     const reqLogs = await app.inject({ method: 'GET', url: '/__control/requests?provider=chargily' });
     expect(reqLogs.statusCode).toBe(200);
+    const badLimitLogs = await app.inject({ method: 'GET', url: '/__control/requests?limit=notanumber&statusCode=bad' });
+    expect(badLimitLogs.statusCode).toBe(200);
+    const negLimitHooks = await app.inject({ method: 'GET', url: '/__control/webhooks?limit=-5' });
+    expect(negLimitHooks.statusCode).toBe(200);
 
     const badRedeliver = await app.inject({
       method: 'POST',

@@ -8,6 +8,7 @@ use App\Services\ChargilyPayService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 class ChargilyWebhookController extends Controller
@@ -31,12 +32,27 @@ class ChargilyWebhookController extends Controller
         }
 
         $event = $request->json()->all();
+        $eventId = isset($event['id']) ? (string) $event['id'] : null;
         $eventType = $event['type'] ?? 'unknown';
         $data = $event['data'] ?? [];
 
-        Log::info("[Chargily Webhook] Event received: {$eventType}", ['id' => $event['id'] ?? null]);
+        Log::info("[Chargily Webhook] Event received: {$eventType}", ['id' => $eventId]);
 
-        // 2. Process event types idempotently
+        // 2. Enforce idempotency using atomic event-ID deduplication (prevents double fulfillment under duplicate_webhook)
+        if ($eventId !== null && $eventId !== '') {
+            $cacheKey = "dz_sandbox:chargily_event:{$eventId}";
+            if (!Cache::add($cacheKey, true, now()->addDays(7))) {
+                Log::info("[Chargily Webhook] Duplicate event ignored idempotently.", ['id' => $eventId]);
+                return response()->json([
+                    'received' => true,
+                    'deduplicated' => true,
+                    'event' => $eventType,
+                    'id' => $eventId,
+                ]);
+            }
+        }
+
+        // 3. Process event types safely (also guard transitions in your DB with WHERE status != 'paid')
         switch ($eventType) {
             case 'checkout.paid':
                 $checkoutId = $data['id'] ?? null;

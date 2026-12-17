@@ -146,7 +146,7 @@ $hooks = $client->waitForWebhook(provider: "chargily", count: 2);
 
 إذا كنت تبني تطبيقك بمساعدة وكلاء البرمجة الذكية (AI Agents)، يمكنك نسخ هذا التوجيه (Prompt) ووضعه في تعليمات الـ Agent أو ملف `.cursorrules` لديك:
 
-> "عند تطوير أو اختبار خدمات الدفع والتوصيل في الجزائر (Chargily Pay v2، SATIM، Yalidine، أو BaridiMob)، استخدم بيئة `dz-sandbox` المحلية عبر الرابط `http://127.0.0.1:4000`. شغّل الأمر `npx dz-sandbox start` لبدء الخوادم المحلية، واختبر سيناريوهات الأعطال والحالات الحدية (مثل `declined`، `insufficient_funds`، `duplicate_webhook`، `otp_timeout`) باستخدام عملاء الاختبار أو ترويسة الطلب `X-DZ-Scenario: <name>`. لا تطلب ولا تسجل أبداً أي مفاتيح حقيقية أو أرقام بطاقات حقيقية."
+> "عند تطوير أو اختبار خدمات الدفع والتوصيل في الجزائر (Chargily Pay v2، SATIM، Yalidine، أو BaridiMob)، استخدم بيئة `dz-sandbox` المحلية عبر الرابط `http://127.0.0.1:4000`. شغّل الأمر `npx dz-sandbox start` لبدء الخوادم المحلية، واختبر سيناريوهات الأعطال والحالات الحدية (مثل `declined`، `insufficient_funds`، `duplicate_webhook`، `expired_otp`) باستخدام عملاء الاختبار أو ترويسة الطلب `X-DZ-Scenario: <name>`. لا تطلب ولا تسجل أبداً أي مفاتيح حقيقية أو أرقام بطاقات حقيقية."
 
 ملفات مهيأة للذكاء الاصطناعي متوفرة داخل المستودع:
 - **[`llms.txt`](./llms.txt)**: دليل قياسي مقروء آلياً لنماذج الذكاء الاصطناعي.
@@ -210,11 +210,11 @@ $hooks = $client->waitForWebhook(provider: "chargily", count: 2);
 
 | التصنيف | أمثلة | الغرض |
 | --- | --- | --- |
-| **أعطال الدفع** | `declined`, `insufficient_funds`, `expired_card`, `invalid_card`, `amount_mismatch` | اختبار معالجة الواجهة لرفض البطاقات، ونقص الرصيد، واختلاف العملة |
-| **الخدمات البنكية والتطبيقات** | `otp_timeout`, `rip_invalid`, `transfer_limit_exceeded` | اختبار انتهاء صلاحية رمز الرسالة النصية OTP، وعدم صحة مفتاح RIP، وتجاوز الحد الأقصى للتحويل |
-| **الشبكة والبوابة** | `timeout`, `network_drop`, `gateway_500`, `rate_limited` | اختبار مرونة النظام في حالات الانقطاع، والبطء، وتجاوز حدود الطلبات (`429`) |
+| **أعطال الدفع** | `declined`, `insufficient_funds`, `expired_card`, `user_cancelled`, `double_charge_attempt`, `partial_refund`, `refund_failure` | اختبار معالجة الواجهة لرفض البطاقات، الإلغاء، التكرار المزدوج للخصم، وفشل الاسترجاع |
+| **الخدمات البنكية والتطبيقات** | `invalid_otp`, `expired_otp`, `too_many_attempts`, `account_locked`, `session_expired`, `device_confirm_required` | اختبار صلاحية رمز SMS OTP، ربط الجهاز، قفل الحساب، وانتهاء الجلسة |
+| **الشبكة والبوابة** | `timeout`, `slow`, `network_drop`, `gateway_500`, `rate_limited`, `auth_failed` | اختبار مرونة النظام في حالات الانقطاع، والبطء، وتجاوز حدود الطلبات (`429`) |
 | **إشعارات الـ Webhooks** | `duplicate_webhook`, `delayed_webhook`, `out_of_order_webhooks`, `webhook_bad_signature`, `webhook_never_sent` | اختبار معالجة الطلبات المتكررة، والتأكد من رفض التوقيعات المزورة |
-| **دورة حياة التوصيل** | `lifecycle_fast`, `status_stuck`, `delivery_failed`, `returned_to_sender`, `phone_rejected`, `invalid_wilaya` | اختبار إشعارات التتبع، وتوقف الطرود، والتحقق من صحة الولاية والبلدية ورقم الهاتف |
+| **دورة حياة التوصيل** | `created_ok`, `lifecycle_fast`, `status_stuck`, `delivery_failed_retry`, `returned_to_sender`, `phone_rejected`, `invalid_wilaya`, `invalid_commune` | اختبار إشعارات التتبع، وتوقف الطرود، وإعادة المحاولة، والتحقق من الولاية والبلدية ورقم الهاتف |
 
 <div dir="rtl">
 

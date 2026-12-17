@@ -85,6 +85,28 @@ describe('mock-yalidine geo endpoints, validation, and parcel CRUD', () => {
     expect((await app.inject({ method: 'GET', url: '/v1/wilayas?id=16', headers: AUTH })).json().data).toHaveLength(1);
     expect((await app.inject({ method: 'GET', url: '/v1/communes?wilaya_id=16', headers: AUTH })).json().total_data).toBeGreaterThanOrEqual(50);
     expect((await app.inject({ method: 'GET', url: '/v1/centers?wilaya_id=31', headers: AUTH })).json().data).toHaveLength(1);
+    expect((await app.inject({ method: 'GET', url: '/v1/centers?page_size=100', headers: AUTH })).json().total_data).toBeGreaterThanOrEqual(69);
+    const w69Centers = (await app.inject({ method: 'GET', url: '/v1/centers?wilaya_id=69', headers: AUTH })).json().data as Array<{ center_id: number }>;
+    expect(w69Centers).toHaveLength(1);
+    const stopdeskW69 = await app.inject({
+      method: 'POST',
+      url: '/v1/parcels',
+      headers: AUTH,
+      payload: [{
+        order_id: 'STOPDESK-69-1',
+        from_wilaya_id: 16,
+        firstname: 'Yacine',
+        familyname: 'Kaci',
+        contact_phone: '0550112233',
+        to_wilaya_id: 69,
+        to_commune_name: 'El Abiodh Sidi Cheikh',
+        product_list: 'Book',
+        price: 1800,
+        is_stopdesk: true,
+        stopdesk_id: w69Centers[0]!.center_id,
+      }],
+    });
+    expect(stopdeskW69.statusCode).toBe(201);
     expect((await app.inject({ method: 'GET', url: '/v1/deliveryfees', headers: AUTH })).json().data.length).toBe(69);
     expect((await app.inject({ method: 'GET', url: '/v1/deliveryfees?from_wilaya_id=16&to_wilaya_id=999', headers: AUTH })).statusCode).toBe(422);
 

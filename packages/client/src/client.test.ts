@@ -65,5 +65,28 @@ describe('@dz-sandbox/client', () => {
     expect(dummySdk.base_url).toBe('http://127.0.0.1:4001/api/v2');
 
     await app.close();
+
+    // Authenticated control server with Bearer token
+    const authApp = createControlServer({
+      store,
+      clock,
+      rng,
+      scenarios,
+      webhooks,
+      controlToken: 'test-token-123',
+    });
+    await authApp.listen({ port: 0, host: '127.0.0.1' });
+    const authAddr = authApp.server.address();
+    if (!authAddr || typeof authAddr !== 'object') throw new Error('Expected auth address');
+    const authUrl = `http://127.0.0.1:${authAddr.port}`;
+
+    const unauthClient = createSandboxClient({ controlUrl: authUrl, controlToken: '' });
+    await expect(unauthClient.state()).rejects.toThrow(/401/);
+
+    const authClient = createSandboxClient({ controlUrl: authUrl, controlToken: 'test-token-123' });
+    const authState = await authClient.state();
+    expect(authState.storeType).toBe('memory');
+
+    await authApp.close();
   });
 });

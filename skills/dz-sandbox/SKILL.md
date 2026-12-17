@@ -10,7 +10,7 @@ Use this skill whenever integrating, testing, or diagnosing Algerian payment gat
 ## Capabilities
 
 - **100% Offline Simulation**: No internet or live merchant credentials needed.
-- **Deterministic Scenarios**: Trigger failure edge cases (`declined`, `insufficient_funds`, `duplicate_webhook`, `otp_timeout`, `timeout`, `rate_limited`).
+- **Deterministic Scenarios**: Trigger failure edge cases (`declined`, `insufficient_funds`, `duplicate_webhook`, `expired_otp`, `timeout`, `rate_limited`).
 - **Virtual Clock**: Fast-forward time (`+2h`, `+1d`) to instantly test webhook retries and multi-day parcel tracking lifecycles.
 
 ## Local Service Ports

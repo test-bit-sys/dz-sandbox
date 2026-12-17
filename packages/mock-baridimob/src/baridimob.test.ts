@@ -493,5 +493,80 @@ describe('@dz-sandbox/mock-baridimob server', () => {
       }),
     });
     expect(((await resDirectExec.json()) as { result: number }).result).toBe(0);
+
+    // 8. Balance deduction, insufficient balance check, replay rejection, and session_expired on payments
+    ctx.store.reset();
+    const accBefore = (
+      await fetch(`${baseUrl}/mobilebank/service/account?id=00799999000000000001`).then((r) => r.json())
+    ) as { account: { balance: number } };
+    expect(accBefore.account.balance).toBe(45000);
+
+    // Amount exceeding balance fails even without scenario header
+    const overBalCheck = (
+      await fetch(`${baseUrl}/mobilebank/service/transferCheck`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sourceId: '00799999000000000001',
+          targetId: '00799999000000000002',
+          amount: 99999,
+        }),
+      }).then((r) => r.json())
+    ) as { result: number };
+    expect(overBalCheck.result).toBe(BARIDIMOB_SPEC.resultCodes.transactionDeclined);
+
+    // Valid transfer deducts source and credits target, and replay is rejected
+    const chk = (
+      await fetch(`${baseUrl}/mobilebank/service/transferCheck`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sourceId: '00799999000000000001',
+          targetId: '00799999000000000002',
+          amount: 2500,
+        }),
+      }).then((r) => r.json())
+    ) as { result: number; transRef: string };
+    expect(chk.result).toBe(0);
+
+    const exec1 = (
+      await fetch(`${baseUrl}/mobilebank/service/transferExec`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transRef: chk.transRef, confirmVal: BARIDIMOB_SPEC.defaultOtp }),
+      }).then((r) => r.json())
+    ) as { result: number };
+    expect(exec1.result).toBe(0);
+
+    const accAfter = (
+      await fetch(`${baseUrl}/mobilebank/service/account?id=00799999000000000001`).then((r) => r.json())
+    ) as { account: { balance: number } };
+    expect(accAfter.account.balance).toBe(42500);
+
+    const execReplay = (
+      await fetch(`${baseUrl}/mobilebank/service/transferExec`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transRef: chk.transRef, confirmVal: BARIDIMOB_SPEC.defaultOtp }),
+      }).then((r) => r.json())
+    ) as { result: number };
+    expect(execReplay.result).toBe(BARIDIMOB_SPEC.resultCodes.transactionDeclined);
+
+    // session_expired enforced on transferExec & bill payment routes
+    for (const [method, endpoint] of [
+      ['POST', 'transferExec'],
+      ['GET', 'paymentCategories'],
+      ['GET', 'paymentProviders'],
+      ['POST', 'paymentCheck'],
+      ['POST', 'paymentExec'],
+    ] as const) {
+      const r = (
+        await fetch(`${baseUrl}/mobilebank/service/${endpoint}`, {
+          method,
+          headers: { 'X-DZ-Scenario': 'session_expired' },
+        }).then((resp) => resp.json())
+      ) as { result: number };
+      expect(r.result).toBe(BARIDIMOB_SPEC.resultCodes.sessionClosed);
+    }
   });
 });

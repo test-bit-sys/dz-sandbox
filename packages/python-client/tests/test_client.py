@@ -12,8 +12,10 @@ from dz_sandbox import SandboxClient
 
 class _MockControlHandler(BaseHTTPRequestHandler):
     calls: list[tuple[str, str, object]] = []
+    auth_headers: list[str | None] = []
 
     def do_GET(self):
+        self.auth_headers.append(self.headers.get("Authorization"))
         self.calls.append(("GET", self.path, None))
         if self.path.startswith("/__control/webhooks"):
             self._send(200, {"webhooks": [{"id": "wh_1", "provider": "chargily", "eventType": "checkout.paid"}]})
@@ -47,17 +49,20 @@ class _MockControlHandler(BaseHTTPRequestHandler):
 class TestPythonClient(unittest.TestCase):
     def test_reset_scenario_and_wait_for_webhook(self):
         _MockControlHandler.calls.clear()
+        _MockControlHandler.auth_headers.clear()
         server = HTTPServer(("127.0.0.1", 0), _MockControlHandler)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
             port = server.server_address[1]
-            client = SandboxClient(f"http://127.0.0.1:{port}")
+            client = SandboxClient(f"http://127.0.0.1:{port}", token="py_secret_tok")
             self.assertEqual(client.reset(), {"ok": True})
             self.assertEqual(client.scenario("chargily", "duplicate_webhook"), {"ok": True})
             hooks = client.wait_for_webhook(provider="chargily", count=1, timeout_ms=500)
             self.assertEqual(len(hooks), 1)
             self.assertEqual(client.clock_advance("2h"), {"ok": True})
+            self.assertEqual(client.state(), {"ok": True})
+            self.assertIn("Bearer py_secret_tok", _MockControlHandler.auth_headers)
             with self.assertRaises(TimeoutError):
                 client.wait_for_webhook(provider="chargily", count=5, timeout_ms=100, poll_interval_ms=20)
         finally:

@@ -107,8 +107,11 @@ function clone<T>(value: T): T {
   return structuredClone(value);
 }
 
+export const DEFAULT_MAX_LOG_ENTRIES = 2000;
+
 export class MemoryStore implements SandboxStore {
   readonly kind = 'memory' as const;
+  private readonly maxLogEntries: number;
   private resources = new Map<string, Map<string, unknown>>();
   private defaults = new Map<string, string>();
   private resourceScenarios = new Map<string, Map<string, string>>();
@@ -116,6 +119,10 @@ export class MemoryStore implements SandboxStore {
   private customScenarios = new Map<string, ScenarioDefinition>();
   private requestLogs: RequestLogEntry[] = [];
   private webhookLogs: WebhookLogEntry[] = [];
+
+  constructor(maxLogEntries = DEFAULT_MAX_LOG_ENTRIES) {
+    this.maxLogEntries = Math.max(10, Math.floor(maxLogEntries));
+  }
 
   getResource<T>(namespace: string, id: string): T | undefined {
     const val = this.resources.get(namespace)?.get(id);
@@ -240,6 +247,9 @@ export class MemoryStore implements SandboxStore {
 
   appendRequestLog(entry: RequestLogEntry): void {
     this.requestLogs.push(clone(entry));
+    if (this.requestLogs.length > this.maxLogEntries) {
+      this.requestLogs.splice(0, this.requestLogs.length - this.maxLogEntries);
+    }
   }
 
   queryRequestLogs(filter: RequestLogFilter = {}): RequestLogEntry[] {
@@ -269,6 +279,9 @@ export class MemoryStore implements SandboxStore {
 
   appendWebhookLog(entry: WebhookLogEntry): void {
     this.webhookLogs.push(clone(entry));
+    if (this.webhookLogs.length > this.maxLogEntries) {
+      this.webhookLogs.splice(0, this.webhookLogs.length - this.maxLogEntries);
+    }
   }
 
   updateWebhookLog(entry: WebhookLogEntry): void {

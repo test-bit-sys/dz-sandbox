@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace DzSandbox;
 
 use RuntimeException;
-use TimeoutException;
 
 /**
  * Minimal zero-dependency PHP client for dz-sandbox Control API.
@@ -61,11 +60,17 @@ class SandboxClient
         ];
 
         $context = stream_context_create($options);
+        $http_response_header = [];
         $result = @file_get_contents($url, false, $context);
 
         if ($result === false) {
             $error = error_get_last();
             throw new RuntimeException("dz-sandbox request failed ($method $url): " . ($error['message'] ?? 'Unknown error'));
+        }
+
+        $statusCode = $this->extractStatusCode($http_response_header);
+        if ($statusCode >= 400) {
+            throw new RuntimeException("dz-sandbox control request $path failed ($statusCode): " . substr($result, 0, 500));
         }
 
         $decoded = json_decode($result, true);
@@ -77,7 +82,24 @@ class SandboxClient
     }
 
     /**
-     * Reset all sandbox state, stores, and custom scenarios.
+     * Extract HTTP status code from PHP's $http_response_header array.
+     *
+     * @param array<int, string> $headers
+     */
+    private function extractStatusCode(array $headers): int
+    {
+        $status = 200;
+        foreach ($headers as $line) {
+            if (preg_match('/^HTTP\/\S+\s+(\d{3})\b/i', $line, $matches) === 1) {
+                $status = (int) $matches[1];
+            }
+        }
+        return $status;
+    }
+
+    /**
+     * Reset all sandbox runtime state, stored resources, logs, and virtual clock
+     * (preserves registered custom scenario definitions).
      */
     public function reset(): array
     {
@@ -163,7 +185,7 @@ class SandboxClient
     }
 
     /**
-     * Reset virtual clock back to real system time.
+     * Reset virtual clock back to deterministic initial epoch (2026-01-01T09:00:00.000Z).
      */
     public function clockReset(): array
     {

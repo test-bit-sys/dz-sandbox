@@ -26,6 +26,7 @@ export interface WebhookLogRecord {
 
 export interface SandboxClientOptions {
   controlUrl?: string;
+  controlToken?: string;
   fetchImpl?: typeof fetch;
 }
 
@@ -60,11 +61,13 @@ export function createSandboxClient(options: SandboxClientOptions = {}): Sandbox
     `http://127.0.0.1:${process.env.DZ_CONTROL_PORT ?? '4000'}`
   ).replace(/\/$/, '');
   const fetchFn = options.fetchImpl ?? fetch;
+  const controlToken = (options.controlToken ?? process.env.DZ_CONTROL_TOKEN ?? '').trim();
 
   async function req<T>(path: string, init?: RequestInit): Promise<T> {
     const res = await fetchFn(`${controlUrl}${path}`, {
       ...init,
       headers: {
+        ...(controlToken ? { Authorization: `Bearer ${controlToken}` } : {}),
         ...(init?.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(init?.headers ?? {}),
       },

@@ -46,8 +46,8 @@ Every scenario controls how mocks respond **deterministically**, without merchan
 | `invalid_wilaya` | Rejects parcel creation with HTTP `422` `INVALID_WILAYA` | Catching bad wilaya codes/names before order confirmation |
 | `invalid_commune` | Rejects parcel with HTTP `422` `INVALID_COMMUNE` | Preventing mismatched wilaya <-> commune pairs |
 | `phone_rejected` | Rejects phone failing `05/06/07` 10-digit format check with HTTP `422` | Form validation before courier submission |
-| `lifecycle_fast` | Schedules `Préparation` -> `Expédié` -> `En livraison` -> `Livré` at `+1m`, `+3m`, `+5m` on `VirtualClock` | Testing full delivery tracking via `clock/advance` in milliseconds |
-| `returned_to_sender` | Schedules failed attempt -> `Retourné au vendeur` at `+4m` on `VirtualClock` | Restocking inventory + COD cancellation when buyer refuses |
+| `lifecycle_fast` | Schedules `Expédié` -> `En livraison` -> `Livré` at `+5m`, `+10m`, `+15m` on `VirtualClock` | Testing full delivery tracking via `clock/advance` in milliseconds |
+| `returned_to_sender` | Schedules `Expédié` (`+5m`) -> `Tentative échouée` (`+10m`) -> `Retourné au vendeur` (`+15m`) on `VirtualClock` | Restocking inventory + COD cancellation when buyer refuses |
 | `delivery_failed_retry` | First attempt `Tentative échouée`, second attempt `Livré` | Handling intermediate failure statuses before final delivery |
 | `status_stuck` | Leaves parcel stuck in preparation indefinitely | Alerting operations on stale shipments |
 
@@ -61,7 +61,7 @@ Every scenario controls how mocks respond **deterministically**, without merchan
 | `expired_otp` | Returns result `110` (expired OTP) on device confirmation | Expired SMS verification code and resend flow |
 | `too_many_attempts` | Returns result `111` (too many failed attempts) | Rate-limiting & brute-force lockdown UI |
 | `account_locked` | Returns result `104` (account locked) on login | Account suspension error handling |
-| `session_expired` | Returns result `143` (session expired) on protected endpoints | Token refresh / re-login redirection |
+| `session_expired` | Returns result `102` (`SESSION_CLOSED`) on protected endpoints | Token refresh / re-login redirection |
 | `device_confirm_required` | Forces login to return result `107` (device confirmation required) | Triggering 2FA / device pairing flow |
 | `insufficient_funds` | Rejects transfer with result `115` (insufficient balance) | Handling transfer balance check rejections |
 

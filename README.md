@@ -115,7 +115,7 @@ $hooks = $client->waitForWebhook(provider: "chargily", count: 2);
 
 Building your app with an AI coding assistant? Copy and paste this prompt into your project instructions or `.cursorrules`:
 
-> "When testing or integrating Algerian payment and delivery services (Chargily Pay v2, SATIM, Yalidine, BaridiMob), use the local `dz-sandbox` daemon on `http://127.0.0.1:4000`. Run `npx dz-sandbox start` to start local mock servers. Test happy paths and failure edge cases (e.g. `declined`, `insufficient_funds`, `duplicate_webhook`, `otp_timeout`) using the test clients or the `X-DZ-Scenario: <name>` request header. Never ask for or commit real credentials or card numbers."
+> "When testing or integrating Algerian payment and delivery services (Chargily Pay v2, SATIM, Yalidine, BaridiMob), use the local `dz-sandbox` daemon on `http://127.0.0.1:4000`. Run `npx dz-sandbox start` to start local mock servers. Test happy paths and failure edge cases (e.g. `declined`, `insufficient_funds`, `duplicate_webhook`, `expired_otp`) using the test clients or the `X-DZ-Scenario: <name>` request header. Never ask for or commit real credentials or card numbers."
 
 AI context files included in this repo:
 - **[`llms.txt`](./llms.txt)**: Structured machine-readable guide for LLMs.
@@ -163,11 +163,11 @@ Switch scenarios instantly via header (`X-DZ-Scenario: <name>`), Dashboard, CLI,
 
 | Category | Examples | Purpose |
 | --- | --- | --- |
-| **Payment Failures** | `declined`, `insufficient_funds`, `expired_card`, `invalid_card`, `amount_mismatch` | Verify checkout UI handles card declines and currency/amount mismatches gracefully |
-| **Mobile Banking** | `otp_timeout`, `rip_invalid`, `transfer_limit_exceeded` | Test SMS OTP expiration, invalid recipient RIP format, and maximum balance transfer caps |
-| **Network & Gateway** | `timeout`, `network_drop`, `gateway_500`, `rate_limited` | Ensure your HTTP clients implement backoff, circuit-breaking, and rate-limit (`429`) handling |
+| **Payment Failures** | `declined`, `insufficient_funds`, `expired_card`, `user_cancelled`, `double_charge_attempt`, `partial_refund`, `refund_failure` | Verify checkout UI handles card declines, cancellations, duplicate charges, and refund errors gracefully |
+| **Mobile Banking** | `invalid_otp`, `expired_otp`, `too_many_attempts`, `account_locked`, `session_expired`, `device_confirm_required` | Test SMS OTP validation/expiration, device pairing, account locks, and session timeouts |
+| **Network & Gateway** | `timeout`, `slow`, `network_drop`, `gateway_500`, `rate_limited`, `auth_failed` | Ensure your HTTP clients implement backoff, circuit-breaking, and rate-limit (`429`) handling |
 | **Webhook Delivery** | `duplicate_webhook`, `delayed_webhook`, `out_of_order_webhooks`, `webhook_bad_signature`, `webhook_never_sent` | Test idempotent order fulfillment and cryptographic signature rejection |
-| **Delivery Lifecycles** | `lifecycle_fast`, `status_stuck`, `delivery_failed`, `returned_to_sender`, `phone_rejected`, `invalid_wilaya` | Test tracking webhooks, commune validation errors, and multi-day parcel returns |
+| **Delivery Lifecycles** | `created_ok`, `lifecycle_fast`, `status_stuck`, `delivery_failed_retry`, `returned_to_sender`, `phone_rejected`, `invalid_wilaya`, `invalid_commune` | Test tracking webhooks, commune validation errors, retry attempts, and multi-day parcel returns |
 
 Complete scenario catalog: [docs/scenarios.md](./docs/scenarios.md)
 
@@ -187,7 +187,7 @@ The dashboard is served by the control plane at `http://127.0.0.1:4000`:
 ### CLI Commands
 
 ```bash
-npx dz-sandbox doctor                         # Diagnose Node, ports 4000-4003, and output .env
+npx dz-sandbox doctor                         # Diagnose Node, ports 4000-4004, and output .env
 npx dz-sandbox start                          # Start local mock servers and web dashboard
 npx dz-sandbox stop                           # Stop running sandbox daemon
 npx dz-sandbox status                         # Check health and active scenarios

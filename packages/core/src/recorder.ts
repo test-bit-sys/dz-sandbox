@@ -138,7 +138,7 @@ export function redactCapturedData(
     const out: Record<string, unknown> = {};
     for (const [key, val] of Object.entries(obj)) {
       if (SECRET_KEY_RE.test(key)) {
-        out[key] = typeof val === 'number' || typeof val === 'string' ? '<REDACTED_SECRET>' : '<REDACTED_SECRET>';
+        out[key] = '<REDACTED_SECRET>';
       } else if (EMAIL_KEY_RE.test(key) && typeof val === 'string') {
         out[key] = tracker.get('EMAIL', val);
       } else if (PHONE_KEY_RE.test(key) && typeof val === 'string') {

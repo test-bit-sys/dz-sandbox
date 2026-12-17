@@ -115,7 +115,7 @@ $hooks = $client->waitForWebhook(provider: "chargily", count: 2);
 
 Vous développez avec un assistant IA ? Copiez et collez cette instruction dans les règles de votre projet ou `.cursorrules` :
 
-> "Pour tester ou intégrer les passerelles de paiement et de livraison algériennes (Chargily Pay v2, SATIM, Yalidine, BaridiMob), utilisez le démon local `dz-sandbox` sur `http://127.0.0.1:4000`. Lancez `npx dz-sandbox start` pour démarrer les serveurs mocks. Testez les cas nominaux et les pannes réelles (`declined`, `insufficient_funds`, `duplicate_webhook`, `otp_timeout`) via les clients de test ou l'en-tête `X-DZ-Scenario: <nom>`. Ne demandez ni ne commitez jamais de vrais identifiants ou numéros de carte."
+> "Pour tester ou intégrer les passerelles de paiement et de livraison algériennes (Chargily Pay v2, SATIM, Yalidine, BaridiMob), utilisez le démon local `dz-sandbox` sur `http://127.0.0.1:4000`. Lancez `npx dz-sandbox start` pour démarrer les serveurs mocks. Testez les cas nominaux et les pannes réelles (`declined`, `insufficient_funds`, `duplicate_webhook`, `expired_otp`) via les clients de test ou l'en-tête `X-DZ-Scenario: <nom>`. Ne demandez ni ne commitez jamais de vrais identifiants ou numéros de carte."
 
 Fichiers de contexte IA inclus dans ce dépôt :
 - **[`llms.txt`](./llms.txt)** : Résumé structuré au format standard `llms.txt`.
@@ -163,11 +163,11 @@ Basculez de scénario via en-tête HTTP (`X-DZ-Scenario: <nom>`), le dashboard, 
 
 | Catégorie | Exemples | Objectif |
 | --- | --- | --- |
-| **Pannes de paiement** | `declined`, `insufficient_funds`, `expired_card`, `invalid_card`, `amount_mismatch` | Vérifier que l'interface gère les rejets de carte et les incohérences de montant |
-| **Mobile Banking** | `otp_timeout`, `rip_invalid`, `transfer_limit_exceeded` | Tester l'expiration du SMS OTP, les RIPs destinataires invalides et le plafond de virement |
-| **Réseau & Passerelle** | `timeout`, `network_drop`, `gateway_500`, `rate_limited` | Vérifier la résistance aux lenteurs, déconnexions et limites de débit (`429`) |
+| **Pannes de paiement** | `declined`, `insufficient_funds`, `expired_card`, `user_cancelled`, `double_charge_attempt`, `partial_refund`, `refund_failure` | Vérifier que l'interface gère les rejets de carte, annulations, doubles débits et erreurs de remboursement |
+| **Mobile Banking** | `invalid_otp`, `expired_otp`, `too_many_attempts`, `account_locked`, `session_expired`, `device_confirm_required` | Tester la validation/expiration du SMS OTP, l'appairage d'appareil, le verrouillage de compte et l'expiration de session |
+| **Réseau & Passerelle** | `timeout`, `slow`, `network_drop`, `gateway_500`, `rate_limited`, `auth_failed` | Vérifier la résistance aux lenteurs, déconnexions et limites de débit (`429`) |
 | **Webhooks** | `duplicate_webhook`, `delayed_webhook`, `out_of_order_webhooks`, `webhook_bad_signature`, `webhook_never_sent` | Tester l'idempotence des commandes et le rejet des signatures falsifiées |
-| **Livraison** | `lifecycle_fast`, `status_stuck`, `delivery_failed`, `returned_to_sender`, `phone_rejected`, `invalid_wilaya` | Tester les webhooks de suivi, les rejets de wilaya/commune et les retours au centre |
+| **Livraison** | `created_ok`, `lifecycle_fast`, `status_stuck`, `delivery_failed_retry`, `returned_to_sender`, `phone_rejected`, `invalid_wilaya`, `invalid_commune` | Tester les webhooks de suivi, les rejets de wilaya/commune, les nouvelles tentatives et les retours au centre |
 
 Catalogue complet des scénarios : [docs/scenarios.md](./docs/scenarios.md)
 

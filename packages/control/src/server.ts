@@ -87,6 +87,19 @@ const ImportBundleSchema = z.object({
   resources: z.record(z.string(), z.record(z.string(), z.unknown())),
 });
 
+function parseBoundedLimit(raw: string | undefined, fallback = 200, max = 1000): number {
+  if (!raw) return fallback;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed) || parsed < 1) return fallback;
+  return Math.min(parsed, max);
+}
+
+function parseOptionalStatusCode(raw: string | undefined): number | undefined {
+  if (!raw) return undefined;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
+}
+
 export function createControlServer(deps: ControlServerDeps): FastifyInstance {
   const app = Fastify({
     logger: false,
@@ -254,10 +267,10 @@ export function createControlServer(deps: ControlServerDeps): FastifyInstance {
     const q = request.query;
     const entries = deps.store.queryRequestLogs({
       provider: q.provider,
-      statusCode: q.statusCode ? Number.parseInt(q.statusCode, 10) : undefined,
+      statusCode: parseOptionalStatusCode(q.statusCode),
       since: q.since,
       until: q.until,
-      limit: q.limit ? Number.parseInt(q.limit, 10) : 200,
+      limit: parseBoundedLimit(q.limit, 200),
     });
     return { count: entries.length, requests: entries };
   });
@@ -273,7 +286,7 @@ export function createControlServer(deps: ControlServerDeps): FastifyInstance {
     const webhooks = deps.store.queryWebhookLogs({
       provider: q.provider,
       status: q.status,
-      limit: q.limit ? Number.parseInt(q.limit, 10) : 200,
+      limit: parseBoundedLimit(q.limit, 200),
     });
     return { count: webhooks.length, webhooks };
   });

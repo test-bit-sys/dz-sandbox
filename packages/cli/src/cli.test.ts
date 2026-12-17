@@ -20,6 +20,7 @@ describe('dz-sandbox CLI & runtime', () => {
       tempDir = undefined;
     }
     delete process.env.DZ_CONTROL_URL;
+    delete process.env.DZ_CONTROL_TOKEN;
   });
 
   it('boots all 5 servers on ephemeral ports, executes CLI commands, and runs doctor', async () => {

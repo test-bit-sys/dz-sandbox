@@ -36,9 +36,11 @@ function hasFlag(args: string[], name: string): boolean {
 }
 
 async function callControl(pathSuffix: string, init?: RequestInit): Promise<unknown> {
+  const token = process.env.DZ_CONTROL_TOKEN?.trim();
   const res = await fetch(`${getControlUrl()}${pathSuffix}`, {
     ...init,
     headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init?.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       ...(init?.headers ?? {}),
     },
@@ -68,7 +70,7 @@ Usage:
   dz-sandbox fixtures validate [dir]
   dz-sandbox generate --openapi <file> --name <provider> [--out ./generated-providers/<name>]
   dz-sandbox serve-openapi --openapi <file> --name <provider> [--port 4200]
-  dz-sandbox listen --forward-to <url> [--provider chargily|satim|yalidine]
+  dz-sandbox listen --forward-to <url> [--provider chargily|satim|yalidine|baridimob]
   dz-sandbox doctor`);
 }
 
@@ -109,6 +111,7 @@ export async function runCli(argv: string[]): Promise<number> {
     console.log(`  Chargily Pay v2:     ${runtime.urls.chargily}`);
     console.log(`  SATIM Gateway:       ${runtime.urls.satim}`);
     console.log(`  Yalidine v1:         ${runtime.urls.yalidine}`);
+    console.log(`  BaridiMob Banking:   ${runtime.urls.baridimob}`);
 
     const shutdown = async () => {
       await runtime.stop();

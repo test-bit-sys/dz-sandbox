@@ -252,6 +252,10 @@ describe('mock-chargily CRUD & official @chargily/chargily-pay SDK compatibility
     expect((await app.inject({ method: 'GET', url: `/api/v2/payment-links/${plId}`, headers })).json().name).toBe('Link 1b');
     expect((await app.inject({ method: 'GET', url: '/api/v2/payment-links', headers })).json().total).toBe(1);
     expect((await app.inject({ method: 'GET', url: '/api/v2/payment-links/plnk_missing', headers })).statusCode).toBe(404);
+    const plPage = await app.inject({ method: 'GET', url: `/pay/chargily/link/${plId}` });
+    expect(plPage.statusCode).toBe(200);
+    expect(plPage.body).toContain('Link 1b');
+    expect((await app.inject({ method: 'GET', url: '/pay/chargily/link/plnk_missing' })).statusCode).toBe(404);
 
     const chkEn = await app.inject({
       method: 'POST',
@@ -388,13 +392,24 @@ describe('mock-chargily failure & webhook scenarios', () => {
     });
     expect(delivered.length).toBe(beforeNever);
 
-    // 8. Double charge attempt on already-paid checkout
+    // 8. Double charge attempt on already-paid checkout (with or without explicit scenario)
+    const balanceBeforeReplay = (await app.inject({ method: 'GET', url: '/api/v2/balance', headers })).json().wallets[0].balance as number;
     const resDouble = await app.inject({
       method: 'POST',
       url: `/pay/chargily/${idNever}/action`,
       headers: { accept: 'application/json', 'x-dz-scenario': 'double_charge_attempt' },
     });
     expect(resDouble.statusCode).toBe(409);
+
+    const resAlreadyPaid = await app.inject({
+      method: 'POST',
+      url: `/pay/chargily/${idNever}/action`,
+      headers: { accept: 'application/json' },
+      payload: { action: 'success' },
+    });
+    expect(resAlreadyPaid.statusCode).toBe(409);
+    const balanceAfterReplay = (await app.inject({ method: 'GET', url: '/api/v2/balance', headers })).json().wallets[0].balance as number;
+    expect(balanceAfterReplay).toBe(balanceBeforeReplay);
 
     // 9. Network & validation error scenarios on API calls
     expect(

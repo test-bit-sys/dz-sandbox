@@ -51,7 +51,7 @@ Official reference: `https://api.yalidine.app/v1/` (Yalidine Merchant Developer 
 | Auth (`X-API-ID`, `X-API-TOKEN`) | Yes | Partial | Public docs; exact 401/403 & 429 rate-limit headers (`Retry-After` / `X-RateLimit-*`) unverified |
 | `GET /v1/wilayas` | Yes | Partial | All 69 wilayas (eras 48/58/69) with AR/FR/EN names imported via `scripts/import-geo.mjs` from user-supplied `algeria-geo`; exact Yalidine pagination/field envelope remains partial until live capture |
 | `GET /v1/communes` | Yes | Partial | All 1,541 communes with AR/FR/EN names & post codes imported via `scripts/import-geo.mjs` from user-supplied `algeria-geo` (coordinates excluded); exact Yalidine field envelope remains partial until live capture |
-| `GET /v1/centers` | Yes | Unverified | 9 stopdesk centers mapped to the 8 core wilayas; exact center IDs & fields need official response fixture |
+| `GET /v1/centers` | Yes | Unverified | 70 simulated stopdesk centers covering all 69 wilayas (9 named core agencies + 1 deterministic center per remaining wilaya); exact live center IDs & fields need official response fixtures |
 | `GET /v1/deliveryfees` | Yes | Partial | Query `from_wilaya_id`, `to_wilaya_id`, `wilaya_id`; exact per-commune fee breakdown (`retour_fee`, `cod_percentage`, `oversize_fee`) unverified |
 | `POST/GET/PATCH/DELETE /v1/parcels` | Yes | Partial | Public docs (bulk array or object create, tracking IDs `yal-XXXXXX`, `is_stopdesk`, `stopdesk_id`, `price`, `freeshipping`); exact validation errors & PATCH rules unverified |
 | `GET /v1/histories` | Yes | Unverified | Virtual-clock driven history log (`tracking`, `status`, `status_id`, `reason`, `center_name`, `date`); exact query filters & response envelope unverified |
@@ -81,14 +81,14 @@ Official reference: Algérie Poste BaridiMob Mobile Banking reverse-engineered /
 
 | Endpoint / Feature | Implemented | Status | Source / Notes |
 | --- | --- | --- | --- |
-| Device Auth & Signature (`devid`, `sign`, `timestamp`) | Yes | Partial | Client signatures validated; simulation accepts standard sha256 or test signatures |
-| `POST /login` | Yes | Partial | Supports standard credentials (`username`, `password`), returning numeric `result` code (0 = success, 103 = invalid, 104 = locked, 107 = device confirm required) |
-| `POST /deviceConfirm` | Yes | Partial | Validates SMS OTP code (`123456` by default) with result codes (109 = invalid, 110 = expired, 111 = max attempts) |
-| `POST /accounts` | Yes | Partial | Returns seed accounts (`00799999000000000001`) with balance, currency (`DZD`), and status |
-| `POST /cards` | Yes | Partial | Returns seed Edahabia card details (`card_edahabia_01`, masked number, status) |
-| `POST /transferCheck` & `POST /transferExec` | Yes | Partial | RIP-to-RIP internal funds transfers with balance check and transaction history updates |
-| `POST /history` | Yes | Partial | Virtual-clock driven transaction history of transfers and payments |
-| `POST /paymentCategories`, `/paymentProviders`, `/paymentPerform` | Yes | Partial | Utility/bill payments (Sonelgaz, ADE, Mobilis, Djezzy, Ooredoo) |
+| `POST /login` & `POST /login/hash` | Yes | Partial | Simulates credential checks (`pwd=wrong` -> 103, `pwd=needs_hash` -> 143) and scenarios (`account_locked` -> 104, `device_confirm_required` -> 107, `session_expired` -> 102); cryptographic request `sign` validation is not enforced yet |
+| `POST /deviceAttach` & `POST /deviceConfirm` | Yes | Partial | Validates SMS OTP (`123456` by default) with result codes (`109` invalid, `110` expired, `111` max attempts) |
+| `GET/POST /logout` | Yes | Partial | Returns numeric `result: 0` |
+| `GET/POST /accounts` & `/account` | Yes | Partial | Stateful accounts seeded from `00799999000000000001` (45,000 DZD) and `00799999000000000002` (12,500.50 DZD); balances update live on transfers and reset on `/__control/reset` |
+| `GET/POST /cards`, `/card`, `/cardLimits` | Yes | Partial | Returns seeded Edahabia card (`card_edahabia_01`) and daily withdrawal limits |
+| `POST /transferCheck`, `GET/POST /getOTPbySMS`, `POST /transferExec` | Yes | Partial | RIP-to-RIP internal transfers with real source-balance check, single-use `transRef` replay protection, live balance deduction/credit, and transaction history logging |
+| `GET/POST /accountHistory` & `/cardHistory` | Yes | Partial | Virtual-clock timestamped transaction history combining seeded entries and executed transfers |
+| `GET/POST /paymentCategories`, `/paymentProviders`, `POST /paymentCheck`, `/paymentExec` | Yes | Partial | Simulated telecom bill payments (`mobilis`, `djezzy`, `ooredoo`) with SMS OTP confirmation (`123456`) and `session_expired` / `insufficient_funds` / `invalid_otp` scenarios |
 
 ---
 

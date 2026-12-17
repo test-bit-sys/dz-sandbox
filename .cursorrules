@@ -12,7 +12,7 @@ When working on Algerian payment, banking, or courier integrations (Chargily Pay
    - Yalidine Express Mock: `http://127.0.0.1:4003/v1`
    - BaridiMob Banking Mock: `http://127.0.0.1:4004/mobilebank/service`
 3. **Always write tests for failure modes and edge cases:**
-   - Pass `X-DZ-Scenario: <name>` in request headers to simulate specific errors (e.g. `declined`, `insufficient_funds`, `timeout`, `duplicate_webhook`, `otp_timeout`).
+   - Pass `X-DZ-Scenario: <name>` in request headers to simulate specific errors (e.g. `declined`, `insufficient_funds`, `timeout`, `duplicate_webhook`, `expired_otp`).
    - Use official test clients:
      - TypeScript/JS: `@dz-sandbox/client`
      - Python: `from dz_sandbox import SandboxClient`

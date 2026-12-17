@@ -218,15 +218,48 @@ export class MinimalAlgeriaGeoDataset implements GeoDataset {
   getDeliveryFee = (fromId: number, toId: number) => this.impl.getDeliveryFee(fromId, toId);
 }
 
+function buildFullCenters(
+  wilayas: readonly WilayaRecord[],
+  communes: readonly CommuneRecord[],
+  baseCenters: readonly CenterRecord[],
+): CenterRecord[] {
+  const result: CenterRecord[] = [...baseCenters];
+  const coveredWilayas = new Set(baseCenters.map((c) => c.wilaya_id));
+
+  for (const w of wilayas) {
+    if (coveredWilayas.has(w.id)) continue;
+    const primaryCommune =
+      communes.find((c) => c.wilaya_id === w.id && c.has_stop_desk) ??
+      communes.find((c) => c.wilaya_id === w.id);
+    if (!primaryCommune) continue;
+    result.push({
+      center_id: w.id * 10000 + 101,
+      name: `Agence ${w.name}`,
+      address: `Centre Ville, ${primaryCommune.name}, ${w.name}`,
+      wilaya_id: w.id,
+      wilaya_name: w.name,
+      commune_id: primaryCommune.id,
+      commune_name: primaryCommune.name,
+    });
+  }
+  return result;
+}
+
+const FULL_SIMULATED_CENTERS: CenterRecord[] = buildFullCenters(
+  GENERATED_WILAYAS,
+  GENERATED_COMMUNES,
+  SIMULATED_CENTERS,
+);
+
 export class FullAlgeriaGeoDataset implements GeoDataset {
   readonly meta: GeoDatasetMetadata = {
     complete: true,
     totalWilayasIncluded: GENERATED_WILAYAS.length,
     totalCommunesIncluded: GENERATED_COMMUNES.length,
-    note: `Full ${GENERATED_WILAYAS.length}-wilaya (eras 48/58/69) & ${GENERATED_COMMUNES.length}-commune dataset imported via scripts/import-geo.mjs (AR/FR/EN names; coordinates excluded).`,
+    note: `Full ${GENERATED_WILAYAS.length}-wilaya (eras 48/58/69), ${GENERATED_COMMUNES.length}-commune, and ${FULL_SIMULATED_CENTERS.length}-center dataset imported via scripts/import-geo.mjs (AR/FR/EN names; coordinates excluded).`,
   };
 
-  private readonly impl = buildDatasetImpl(GENERATED_WILAYAS, GENERATED_COMMUNES, SIMULATED_CENTERS, this.meta);
+  private readonly impl = buildDatasetImpl(GENERATED_WILAYAS, GENERATED_COMMUNES, FULL_SIMULATED_CENTERS, this.meta);
 
   getWilayas = () => this.impl.getWilayas();
   findWilaya = (idOrName: number | string) => this.impl.findWilaya(idOrName);
